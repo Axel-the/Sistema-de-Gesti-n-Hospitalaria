@@ -1,0 +1,216 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// Usuarios del sistema (médicos, enfermeras, administrativos)
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  role      UserRole @default(STAFF)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relaciones
+  doctor   Doctor?
+  appointments Appointment[]
+  medicalRecords MedicalRecord[]
+  invoices   Invoice[]
+
+  @@map("users")
+}
+
+// Roles de usuario
+enum UserRole {
+  ADMIN
+  DOCTOR
+  NURSE
+  STAFF
+}
+
+// Información específica de médicos
+model Doctor {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  license     String   @unique
+  specialty   String
+  phone       String?
+  address     String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relaciones
+  user        User     @relation(fields: [userId], references: [id])
+  appointments Appointment[]
+  medicalRecords MedicalRecord[]
+  services    Service[]
+
+  @@map("doctors")
+}
+
+// Pacientes
+model Patient {
+  id          String   @id @default(cuid())
+  firstName   String
+  lastName    String
+  email       String?  @unique
+  phone       String?
+  address     String?
+  dateOfBirth DateTime
+  gender      Gender
+  bloodType   String?
+  allergies   String?
+  emergencyContact String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relaciones
+  appointments Appointment[]
+  medicalRecords MedicalRecord[]
+  invoices   Invoice[]
+
+  @@map("patients")
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+// Citas médicas
+model Appointment {
+  id          String   @id @default(cuid())
+  patientId   String
+  doctorId    String
+  userId      String
+  date        DateTime
+  time        DateTime
+  duration    Int      @default(30) // en minutos
+  status      AppointmentStatus @default(SCHEDULED)
+  reason      String?
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relaciones
+  patient     Patient  @relation(fields: [patientId], references: [id])
+  doctor      Doctor   @relation(fields: [doctorId], references: [id])
+  user        User     @relation(fields: [userId], references: [id])
+  medicalRecords MedicalRecord[]
+  invoices    Invoice[]
+
+  @@map("appointments")
+}
+
+enum AppointmentStatus {
+  SCHEDULED
+  CONFIRMED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+// Historiales clínicos
+model MedicalRecord {
+  id          String   @id @default(cuid())
+  patientId   String
+  doctorId    String
+  userId      String
+  appointmentId String?
+  date        DateTime @default(now())
+  diagnosis   String
+  symptoms    String?
+  treatment   String?
+  prescription String?
+  notes       String?
+  followUp    DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relaciones
+  patient     Patient  @relation(fields: [patientId], references: [id])
+  doctor      Doctor   @relation(fields: [doctorId], references: [id])
+  user        User     @relation(fields: [userId], references: [id])
+  appointment Appointment? @relation(fields: [appointmentId], references: [id])
+
+  @@map("medical_records")
+}
+
+// Servicios médicos
+model Service {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  price       Float
+  duration    Int      // en minutos
+  category    String
+  isActive    Boolean  @default(true)
+  doctorId    String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relaciones
+  doctor      Doctor?  @relation(fields: [doctorId], references: [id])
+  invoiceItems InvoiceItem[]
+
+  @@map("services")
+}
+
+// Facturas
+model Invoice {
+  id          String   @id @default(cuid())
+  patientId   String
+  userId      String
+  appointmentId String?
+  date        DateTime @default(now())
+  total       Float
+  status      InvoiceStatus @default(PENDING)
+  paymentMethod String?
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relaciones
+  patient     Patient  @relation(fields: [patientId], references: [id])
+  user        User     @relation(fields: [userId], references: [id])
+  appointment Appointment? @relation(fields: [appointmentId], references: [id])
+  items       InvoiceItem[]
+
+  @@map("invoices")
+}
+
+enum InvoiceStatus {
+  PENDING
+  PAID
+  CANCELLED
+  REFUNDED
+}
+
+// Ítems de factura
+model InvoiceItem {
+  id          String   @id @default(cuid())
+  invoiceId   String
+  serviceId   String
+  quantity    Int      @default(1)
+  price       Float
+  subtotal    Float
+  createdAt   DateTime @default(now())
+
+  // Relaciones
+  invoice     Invoice  @relation(fields: [invoiceId], references: [id])
+  service     Service  @relation(fields: [serviceId], references: [id])
+
+  @@map("invoice_items")
+}
